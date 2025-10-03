@@ -16,7 +16,7 @@ raylib.Raylib get library {
 
 set library(raylib.Raylib lib) => _library = lib;
 
-void initLibrary({String? linux, String? windows}) {
+void initLibrary({String? linux, String? windows, String? macos}) {
   String libraryPath = switch (Platform.operatingSystem) {
     'linux' =>
       linux ??
@@ -27,6 +27,11 @@ void initLibrary({String? linux, String? windows}) {
       windows ??
           (throw Exception(
             'Running on windows but no library path was provided',
+          )),
+    'macos' =>
+      macos ??
+          (throw Exception(
+            'Running on macos but no library path was provided',
           )),
     _ => throw UnsupportedError('''
                                 Platform ${Platform.operatingSystem} is untested and therefore unsupported.

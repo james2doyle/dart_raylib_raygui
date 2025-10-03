@@ -85,21 +85,46 @@ Future<void> buildLibrary() async {
   ];
 
   final os = Platform.operatingSystem;
-  final outputName = os == 'windows' ? 'raylib_raygui.dll' : 'libraylib_raygui.so';
+  String outputName;
+  final cmd = <String>['gcc', '-fPIC'];
 
-  final cmd = <String>[
-    'gcc',
-    '-shared',
-    '-fPIC',
-    '-o',
-    outputName,
-    ...files,
+  if (os == 'windows') {
+    outputName = 'raylib_raygui.dll';
+    cmd.add('-shared');
+  } else if (os == 'linux') {
+    outputName = 'libraylib_raygui.so';
+    cmd.add('-shared');
+  } else if (os == 'macos') {
+    outputName = 'libraylib_raygui.dylib';
+    cmd.add('-dynamiclib');
+    // Add flag to silence macro redefinition warning on macOS
+    cmd.add('-Wno-macro-redefined');
+  } else {
+    throw Exception('Unsupported OS: $os');
+  }
+
+  // Add the output name after the library type flag (-shared or -dynamiclib)
+  cmd.add('-o');
+  cmd.add(outputName);
+
+  // CRUCIAL FIX FOR MACOS: Specify Objective-C language mode
+  if (os == 'macos') {
+    cmd.add('-x');
+    cmd.add('objective-c');
+  }
+
+  // Add all source files
+  cmd.addAll(files);
+
+  // Add common include paths and definitions
+  cmd.addAll([
     '-I.',
     '-Iexternal/glfw/include',
     '-DPLATFORM_DESKTOP',
     '-DGRAPHICS_API_OPENGL_33',
-  ];
+  ]);
 
+  // Add OS-specific linker flags
   if (os == 'windows') {
     cmd.addAll([
       '-lopengl32',
@@ -118,8 +143,18 @@ Future<void> buildLibrary() async {
       '-lX11',
       '-D_GLFW_X11',
     ]);
-  } else {
-    throw Exception('Unsupported OS: $os');
+  } else if (os == 'macos') {
+    cmd.addAll([
+      '-framework',
+      'Cocoa',
+      '-framework',
+      'OpenGL',
+      '-framework',
+      'IOKit',
+      '-framework',
+      'CoreVideo',
+      '-lm',
+    ]);
   }
 
   await run(cmd, cwd: buildDir);
